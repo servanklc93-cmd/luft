@@ -13,5 +13,5 @@ build/
 .build/
 .swiftpm/
 out/
-lab/
+/lab/
 *.wasm
