@@ -54,12 +54,13 @@
   <section aria-labelledby="learned">
     <h2 id="learned">What it learned</h2>
     <p>Generation 0 played random moves unless it saw a forced mate. Each later generation played
-    with what the one before had learned. The chart shows what a piece is worth to it on average, in
-    hundredths of a pawn-like unit in which 400 means winning ten times as often as losing.</p>
+    with what the one before had learned. The chart shows what a piece is worth to it:
+    how far its judgment of a real position falls when that piece is taken off the board. 100 ahead
+    means scoring 64%, 400 ahead means winning ten times as often as losing.</p>
     <div class="pair">
       <figure>
         <div id="values"></div>
-        <figcaption>Piece values by generation, in the endgame.</figcaption>
+        <figcaption>Piece values by generation.</figcaption>
       </figure>
       <figure>
         <div class="pick" id="pieces" role="group" aria-label="Piece"></div>
