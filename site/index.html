@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<title>luft: a chess engine that taught itself</title>
+<meta name="description" content="Play against a Swift chess engine that learned what pieces are worth from games against itself. Runs in your browser.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1>luft</h1>
+    <p>A chess engine in Swift. It was told the rules and nothing else, not even that a queen is
+    worth more than a pawn, and learned the rest from games against itself. Here it runs in your
+    browser. <a href="https://github.com/servanklc93-cmd/luft">Source</a></p>
+  </header>
+
+  <section class="game" aria-label="Game">
+    <div class="table">
+      <div id="bar" role="img" aria-label="Evaluation"><span></span></div>
+      <div id="board" role="grid" aria-label="Chess board"></div>
+    </div>
+    <div class="side">
+      <p id="status" role="status">Loading the engine…</p>
+      <div class="controls">
+        <label>Thinks for
+          <select id="strength">
+            <option value="0,200">a blink (easy)</option>
+            <option value="0,2000">a moment</option>
+            <option value="300,0">0.3 seconds</option>
+            <option value="1000,0" selected>1 second</option>
+            <option value="5000,0">5 seconds</option>
+          </select>
+        </label>
+        <button id="new-white">Play White</button>
+        <button id="new-black">Play Black</button>
+        <button id="undo">Take back</button>
+      </div>
+      <h2>What it is thinking</h2>
+      <dl id="info">
+        <div><dt>Score</dt><dd id="score">–</dd></div>
+        <div><dt>Depth</dt><dd id="depth">–</dd></div>
+        <div><dt>Positions</dt><dd id="nodes">–</dd></div>
+        <div><dt>Per second</dt><dd id="speed">–</dd></div>
+      </dl>
+      <p id="line" class="moves"></p>
+      <h2>Moves</h2>
+      <ol id="moves" class="moves"></ol>
+    </div>
+  </section>
+
+  <section aria-labelledby="learned">
+    <h2 id="learned">What it learned</h2>
+    <p>Generation 0 played random moves unless it saw a forced mate. Each later generation played
+    with what the one before had learned. The chart shows what a piece is worth to it on average, in
+    hundredths of a pawn-like unit in which 400 means winning ten times as often as losing.</p>
+    <div class="pair">
+      <figure>
+        <div id="values"></div>
+        <figcaption>Piece values by generation, in the endgame.</figcaption>
+      </figure>
+      <figure>
+        <div class="pick" id="pieces" role="group" aria-label="Piece"></div>
+        <div id="heat"></div>
+        <figcaption>Where it likes to have the piece, in the <select id="stage" aria-label="Stage of the game"><option value="0">middlegame</option><option value="1">endgame</option></select>.
+        Its own side is at the bottom.</figcaption>
+      </figure>
+    </div>
+  </section>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>

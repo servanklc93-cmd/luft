@@ -17,3 +17,11 @@ let package = Package(
         .testTarget(name: "LuftTests", dependencies: ["Luft"]),
     ]
 )
+
+// The WebAssembly build for the site: LUFT_WEB=1 swift build --swift-sdk <wasm sdk> --product luft-web
+if Context.environment["LUFT_WEB"] != nil {
+    package.targets.append(.executableTarget(
+        name: "LuftWeb", dependencies: ["Luft"], path: "Sources/Web",
+        linkerSettings: [.unsafeFlags(["-Xclang-linker", "-mexec-model=reactor"])]))
+    package.products.append(.executable(name: "luft-web", targets: ["LuftWeb"]))
+}

@@ -1,0 +1,40 @@
+name: strength
+
+# Plays a match against Stockfish at limited strength. Started by hand: it takes an hour or two.
+on:
+  workflow_dispatch:
+    inputs:
+      levels:
+        description: Elo settings of Stockfish
+        default: "2400,2700,3000"
+      games:
+        description: games per level
+        default: "200"
+      seconds:
+        description: seconds per side (plus a hundredth per move)
+        default: "10"
+
+permissions:
+  contents: read
+
+jobs:
+  ladder:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: swift --version
+      - run: swift build -c release --static-swift-stdlib
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -qqy stockfish > /dev/null
+          python3 -m venv /tmp/venv && /tmp/venv/bin/pip install -q chess==1.11.2
+      - name: play
+        env:
+          LEVELS: ${{ inputs.levels }}
+          GAMES: ${{ inputs.games }}
+          SECONDS_PER_SIDE: ${{ inputs.seconds }}
+        run: |
+          .build/release/luft bench
+          /tmp/venv/bin/python bench/ladder.py --stockfish /usr/games/stockfish --levels "$LEVELS" --games "$GAMES" --seconds "$SECONDS_PER_SIDE" --jobs 2 | tee -a "$GITHUB_STEP_SUMMARY"

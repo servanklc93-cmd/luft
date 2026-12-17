@@ -1,0 +1,78 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: swift --version
+      - run: swift test -c release -Xswiftc -enable-testing
+      - run: swift run -c release luft bench
+
+  linux:
+    runs-on: ubuntu-latest
+    container: swift:6.1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: swift test -c release -Xswiftc -enable-testing
+      - run: swift build -c release
+      - run: .build/release/luft bench
+      - run: apt-get update -qq && apt-get install -qqy python3-venv > /dev/null
+      - name: compare with python-chess
+        run: |
+          python3 -m venv /tmp/venv && /tmp/venv/bin/pip install -q chess==1.11.2
+          /tmp/venv/bin/python bench/referee.py --games 20
+
+  web:
+    runs-on: ubuntu-latest
+    container: swift:6.4.4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: install the WebAssembly SDK
+        run: >
+          swift sdk install
+          https://download.swift.org/swift-6.4.4-release/wasm-sdk/swift-6.4.4-RELEASE/swift-6.4.4-RELEASE_wasm.artifactbundle.tar.gz
+          --checksum 01e9c7af493f398d545050d5279901fff0fd9f3d0bd2fb345fd5ea862063a734
+      - run: swift sdk list
+      - name: build
+        env:
+          LUFT_WEB: 1
+        run: |
+          swift build -c release --swift-sdk swift-6.4.4-RELEASE_wasm --product luft-web -Xswiftc -Osize -Xlinker --strip-all
+          cp .build/release/luft-web.wasm site/luft.wasm
+          ls -l site/luft.wasm
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node site/engine.test.mjs
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  pages:
+    if: github.event_name == 'push'
+    needs: [macos, linux, web]
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
