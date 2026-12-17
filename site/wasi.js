@@ -22,6 +22,13 @@ export async function load(bytes) {
       for (const line of lines) sink(line);
       return 0;
     },
+    // a terminal, so that the C library prints line by line and not in blocks
+    fd_fdstat_get(fd, out) {
+      new Uint8Array(memory.buffer, out, 24).fill(0);
+      view().setUint8(out, 2);
+      view().setBigUint64(out + 8, 1n << 6n, true); // may write, may not seek
+      return 0;
+    },
     clock_time_get(id, precision, out) {
       view().setBigUint64(out, BigInt(Math.round((performance.timeOrigin + performance.now()) * 1e6)), true);
       return 0;
