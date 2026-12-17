@@ -94,9 +94,11 @@ public struct Position: Sendable {
 
     public var isCheck: Bool { isAttacked(king(sideToMove), by: sideToMove ^ 1, occupied) }
 
-    var hasPieces: Bool {
+    /// The side to move has a rook, a queen or two minor pieces. With less, it may be in
+    /// zugzwang: every move makes things worse, and passing would be the best of all.
+    var canAffordToPass: Bool {
         let own = color(sideToMove)
-        return own & ~(sets[Piece.pawn] | sets[Piece.king]) != 0
+        return own & (sets[Piece.rook] | sets[Piece.queen]) != 0 || (own & (sets[Piece.knight] | sets[Piece.bishop])).hasMany
     }
 
     // MARK: Making moves
