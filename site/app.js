@@ -10,6 +10,7 @@ const square = (i) => String.fromCharCode(97 + (i % 8)) + (1 + (i >> 3));
 const worker = new Worker('worker.js', { type: 'module' });
 const waiting = new Map();
 let nextId = 1;
+let ready = false;
 
 function ask(text, onInfo) {
   return new Promise((resolve) => {
@@ -20,7 +21,9 @@ function ask(text, onInfo) {
 }
 
 worker.onmessage = ({ data }) => {
-  if (data.type === 'failed') {
+  if (data.type === 'ready') {
+    ready = true;
+  } else if (data.type === 'failed') {
     $('status').textContent = `The engine could not start: ${data.message}`;
   } else if (data.type === 'info') {
     waiting.get(data.id)?.onInfo?.(data.line);
@@ -32,7 +35,9 @@ worker.onmessage = ({ data }) => {
 
 // MARK: the game
 
-const game = { moves: [], sans: [], boards: [START], legal: [], state: 'playing', human: 'w', chosen: null, thinking: false, round: 0 };
+const game = { moves: [], sans: [], boards: [START], legal: [], state: 'playing', human: 'w', chosen: null, thinking: false, busy: true, round: 0 };
+// `round` goes up whenever the game changes from outside. Whoever waited for the engine
+// compares it afterwards, and stops if the game it was working on is gone.
 
 const history = () => `${START};${game.moves.join(' ')}`;
 
@@ -72,29 +77,36 @@ function notation(move, fen, legal, after) {
   return p.toUpperCase() + which + takes + to + end;
 }
 
+/** Asks for the legal moves; false if the game changed meanwhile. */
 async function refresh() {
+  const { round } = game;
   const lines = await ask(`state ${history()}`);
+  if (round !== game.round) return false;
   game.state = lines[0].slice(6);
   game.legal = lines[2].slice(6).split(' ').filter(Boolean);
-  return lines[1].slice(4);
+  game.fen = lines[1].slice(4);
+  return true;
 }
 
 async function play(move) {
   const before = fenNow();
-  const legal = game.legal;
+  const { legal } = game;
   game.moves.push(move);
   game.chosen = null;
-  const fen = await refresh();
+  game.busy = true;
+  if (!(await refresh())) return false;
+  game.busy = false;
   game.sans.push(notation(move, before, legal, game.state));
-  game.boards.push(fen);
+  game.boards.push(game.fen);
   draw();
+  return true;
 }
 
 const over = () => !['playing', 'check'].includes(game.state);
 
 async function engineMove() {
   if (over() || turn() === game.human) return;
-  const round = game.round;
+  const { round } = game;
   game.thinking = true;
   draw();
   const white = turn() === 'w';
@@ -106,18 +118,20 @@ async function engineMove() {
 }
 
 async function start(human) {
-  Object.assign(game, { moves: [], sans: [], boards: [START], human, chosen: null, thinking: false, round: game.round + 1 });
+  Object.assign(game, { moves: [], sans: [], boards: [START], human, chosen: null, thinking: false, busy: true, round: game.round + 1 });
   for (const id of ['score', 'depth', 'nodes', 'speed']) $(id).textContent = '–';
   $('line').textContent = '';
   $('bar').firstElementChild.style.height = '50%';
-  await ask('new');
-  await refresh();
+  draw();
+  ask('new');
+  if (!(await refresh())) return;
+  game.busy = false;
   draw();
   engineMove();
 }
 
 async function choose(i) {
-  if (game.thinking || over() || turn() !== game.human) return;
+  if (game.busy || game.thinking || over() || turn() !== game.human) return;
   const s = square(i);
   const moves = game.legal.filter((m) => m.slice(0, 2) === game.chosen && m.slice(2, 4) === s);
   if (moves.length) {
@@ -127,8 +141,7 @@ async function choose(i) {
       const answer = (prompt('Promote to q, r, b or n?', 'q') ?? 'q').trim().toLowerCase()[0];
       move = moves.find((m) => m[4] === answer) ?? moves.find((m) => m[4] === 'q');
     }
-    await play(move);
-    engineMove();
+    if (await play(move)) engineMove();
     return;
   }
   game.chosen = game.legal.some((m) => m.startsWith(s)) && game.chosen !== s ? s : null;
@@ -175,7 +188,7 @@ function draw() {
     if (letter) cell.append(piece(letter));
   });
   $('bar').classList.toggle('flipped', flipped);
-  $('undo').disabled = game.moves.length < (game.human === 'w' ? 1 : 2) || game.thinking;
+  $('undo').disabled = game.busy || game.moves.length < (game.human === 'w' ? 1 : 2) || game.thinking;
 
   const yours = turn() === game.human;
   $('status').textContent = {
@@ -184,7 +197,7 @@ function draw() {
     material: 'A draw: neither side can mate any more.',
     fifty: 'A draw: fifty moves without a capture or a pawn move.',
     repetition: 'A draw: the same position three times.',
-  }[game.state] ?? (game.thinking ? 'Thinking…' : yours ? (game.state === 'check' ? 'You are in check.' : 'Your move.') : '');
+  }[game.state] ?? (game.busy && !ready ? 'Loading the engine…' : game.thinking ? 'Thinking…' : yours ? (game.state === 'check' ? 'You are in check.' : 'Your move.') : '');
 
   $('moves').replaceChildren(...game.sans.flatMap((s, i) => {
     if (i % 2) return [];
@@ -220,13 +233,16 @@ function showInfo(line, white) {
 $('new-white').addEventListener('click', () => start('w'));
 $('new-black').addEventListener('click', () => start('b'));
 $('undo').addEventListener('click', async () => {
-  if (game.thinking) return;
+  if (game.thinking || game.busy) return;
   // back to the player's last turn
   const n = turn() === game.human ? 2 : 1;
   for (const list of [game.moves, game.sans]) list.splice(-n);
   game.boards.splice(-n);
   game.chosen = null;
-  await refresh();
+  game.busy = true;
+  game.round++;
+  if (!(await refresh())) return;
+  game.busy = false;
   draw();
 });
 
@@ -302,6 +318,4 @@ fetch('learned.json').then((r) => r.json()).then((learned) => {
   update();
 });
 
-draw();
-$('status').textContent = 'Loading the engine…';
 start('w');
