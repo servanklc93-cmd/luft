@@ -9,6 +9,8 @@ let usage = """
     usage: luft-lab learn <folder> [--generations n] [--games n] [--nodes n]
            luft-lab fit <folder> <generations, as 3,4,5> [--epochs n] [--trust 0..1]
            luft-lab match <weights a> <weights b> [--pairs n] [--nodes n]
+           luft-lab ablate [--pairs n] [--nodes n]      play without each technique in turn
+           luft-lab ladder <folder> [--pairs n] [--nodes n]   each generation against the one before
            luft-lab install <weights>
 
     Weights are a file, "zero" or "built-in".
@@ -46,6 +48,22 @@ func run() throws {
         let m = match(Player(network: try network(plain[1]), nodes: nodes), Player(network: try network(plain[2]), nodes: nodes),
                       pairs: option("--pairs", 200), seed: UInt64(option("--seed", 99)))
         print(m.description)
+    case ("ablate", 1):
+        let full = Player(network: Network(), nodes: option("--nodes", 20_000))
+        for (name, technique) in Techniques.names {
+            var without = full
+            without.uses.remove(technique)
+            print(name, match(without, full, pairs: option("--pairs", 200), seed: 5).description)
+        }
+    case ("ladder", 2):
+        let folder = URL(fileURLWithPath: plain[1]), nodes = option("--nodes", 10_000)
+        var before = Player(network: Network([]), nodes: nodes), g = 0
+        while let w = try? readWeights(folder.appendingPathComponent("weights-\(g).txt")), !w.isEmpty {
+            let now = Player(network: Network(w), nodes: nodes)
+            print("\(g) against \(g == 0 ? "zero" : "\(g - 1)"):", match(now, before, pairs: option("--pairs", 200), seed: UInt64(g)).description)
+            before = now
+            g += 1
+        }
     case ("install", 2):
         let w = try readWeights(URL(fileURLWithPath: plain[1]))
         guard w.count == Feature.count * 2 else { throw LabError(description: "expected \(Feature.count * 2) numbers, found \(w.count)") }

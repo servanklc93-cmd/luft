@@ -17,6 +17,13 @@ struct Player: Sendable {
     /// Plays random moves unless it sees a forced mate. This is how learning starts, when
     /// the evaluation is still zero everywhere.
     var random = false
+    var uses = Techniques.all
+
+    func search(megabytes: Int) -> Search {
+        let s = Search(megabytes: megabytes, network: network)
+        s.uses = uses
+        return s
+    }
 }
 
 /// A few random moves, so that no two games are the same. Returns nil if they end the
@@ -117,7 +124,7 @@ struct Match {
 
 func match(_ a: Player, _ b: Player, pairs: Int, seed: UInt64) -> Match {
     let results = parallel(pairs, setup: {
-        (Search(megabytes: 8, network: a.network), Search(megabytes: 8, network: b.network), Search(megabytes: 1))
+        (a.search(megabytes: 8), b.search(megabytes: 8), Search(megabytes: 1))
     }, job: { (w: (Search, Search, Search), i: Int) -> (Double, Double) in
         var rng = SplitMix(seed: seed &+ UInt64(i) &* 7919)
         var opening = randomOpening(&rng, judge: w.2, plies: 8)

@@ -36,6 +36,36 @@ public struct SearchReport: Sendable {
     }
 }
 
+/// The ideas that make the search faster than plain alpha-beta. Each can be switched off,
+/// to measure what it is worth.
+public struct Techniques: OptionSet, Sendable {
+    public let rawValue: Int
+    public init(rawValue: Int) { self.rawValue = rawValue }
+
+    /// Remembering positions, for their scores and their best moves.
+    public static let table = Techniques(rawValue: 1)
+    /// Trying the quiet moves first that did well before.
+    public static let history = Techniques(rawValue: 2)
+    /// Passing the turn, to see whether the position is good even then.
+    public static let nullMove = Techniques(rawValue: 4)
+    /// Searching late moves less deeply.
+    public static let reductions = Techniques(rawValue: 8)
+    /// Giving up on nodes and moves that are hopeless by a wide margin.
+    public static let futility = Techniques(rawValue: 16)
+    /// Skipping moves that lose material in the trade they start.
+    public static let exchanges = Techniques(rawValue: 32)
+    /// Looking deeper at a move far better than its alternatives.
+    public static let singular = Techniques(rawValue: 64)
+    /// Looking one move further when in check.
+    public static let checks = Techniques(rawValue: 128)
+
+    public static let all = Techniques(rawValue: 255)
+    public static let names: [(String, Techniques)] = [
+        ("table", .table), ("history", .history), ("null-move", .nullMove), ("reductions", .reductions),
+        ("futility", .futility), ("exchanges", .exchanges), ("singular", .singular), ("checks", .checks),
+    ]
+}
+
 /// Alpha-beta search with iterative deepening. One instance plays one side of one game
 /// and is used by one thread at a time.
 public final class Search {
@@ -47,7 +77,9 @@ public final class Search {
 
     /// Turns off everything that skips or shortens lines, leaving plain alpha-beta. Its
     /// results are exact, so tests can compare them with minimax.
-    var exact = false
+    var exact = false { didSet { if exact { uses = [] } } }
+
+    public var uses = Techniques.all
 
     private var table: TranspositionTable
     private let network: Network
@@ -248,7 +280,7 @@ public final class Search {
         var alpha = alphaIn, beta = betaIn, depth = depthIn
         let onMainLine = beta - alpha > 1
         let check = p.isCheck
-        if check && !exact { depth += 1 }
+        if check && uses.contains(.checks) { depth += 1 }
         if depth <= 0 { return exact ? evaluate(p) : quiesce(p, alpha, beta, ply) }
         enterNode(ply)
         if stopped { return 0 }
@@ -264,7 +296,7 @@ public final class Search {
         }
 
         let single = excluded != .none
-        let entry = exact || single ? nil : table.probe(p.key)
+        let entry = single || !uses.contains(.table) ? nil : table.probe(p.key)
         var entryScore = 0
         if let e = entry {
             entryScore = Search.fromTable(e.score, ply)
@@ -289,14 +321,15 @@ public final class Search {
 
         if !onMainLine && !check && !single && !exact && abs(beta) < Search.mateBound {
             // far above beta: a quiet move will hardly lose that much
-            if depth <= 7 && staticEval - 80 * (depth - (improving ? 1 : 0)) >= beta { return staticEval }
+            let futile = uses.contains(.futility)
+            if futile && depth <= 7 && staticEval - 80 * (depth - (improving ? 1 : 0)) >= beta { return staticEval }
             // far below alpha: only captures could help
-            if depth <= 3 && staticEval + 250 * depth < alpha {
+            if futile && depth <= 3 && staticEval + 250 * depth < alpha {
                 let score = quiesce(p, alpha, beta, ply)
                 if score <= alpha { return score }
             }
             // if even passing keeps the score above beta, a real move will too
-            if mayPass && depth >= 3 && staticEval >= beta && p.canAffordToPass {
+            if mayPass && uses.contains(.nullMove) && depth >= 3 && staticEval >= beta && p.canAffordToPass {
                 let reduction = 3 + depth / 4 + min(3, (staticEval - beta) / 200)
                 var next = p
                 next.makeNull()
@@ -309,7 +342,7 @@ public final class Search {
             }
         }
         // without a remembered move the order is bad; a shallower search will supply one
-        if entry == nil && depth >= 5 && !exact && !single { depth -= 1 }
+        if entry == nil && depth >= 5 && uses.contains(.table) && !single { depth -= 1 }
 
         // MARK: moves
         var list = MoveList(moves + ply * MoveList.capacity)
@@ -334,20 +367,21 @@ public final class Search {
             let record = quiet ? Int(history[us &* 4096 &+ Int(m.raw & 4095)]) + Int(replies[previous &* Search.replySlots &+ slot(p, m)]) : 0
 
             if ply > 0 && best > -Search.mateBound && !exact && !check {
+                let futile = uses.contains(.futility), trades = uses.contains(.exchanges)
                 if quiet {
                     // late quiet moves at low depth
-                    if depth <= 6 && quiets >= (3 + depth * depth) / (improving ? 1 : 2) { continue }
-                    if depth <= 6 && !onMainLine && staticEval + 100 + 90 * depth + record / 64 <= alpha { continue }
-                    if depth <= 4 && record < -3500 * depth { continue }
-                    if depth <= 6 && !p.exchange(m, gains: -50 * depth) { continue }
-                } else if depth <= 6 && scores[i] < 0 && !p.exchange(m, gains: -90 * depth) {
+                    if futile && depth <= 6 && quiets >= (3 + depth * depth) / (improving ? 1 : 2) { continue }
+                    if futile && depth <= 6 && !onMainLine && staticEval + 100 + 90 * depth + record / 64 <= alpha { continue }
+                    if futile && depth <= 4 && record < -3500 * depth { continue }
+                    if trades && depth <= 6 && !p.exchange(m, gains: -50 * depth) { continue }
+                } else if trades && depth <= 6 && scores[i] < 0 && !p.exchange(m, gains: -90 * depth) {
                     continue
                 }
             }
 
             // one move far better than all others deserves a deeper look
             var extra = 0
-            if let e = entry, m == remembered, ply > 0, depth >= 7, ply < 2 * depth + 20, e.depth >= depth - 3,
+            if uses.contains(.singular), let e = entry, m == remembered, ply > 0, depth >= 7, ply < 2 * depth + 20, e.depth >= depth - 3,
                e.bound != TranspositionTable.Bound.upper, abs(entryScore) < Search.mateBound {
                 let target = entryScore - 2 * depth
                 let saved = evals[ply]
@@ -380,7 +414,7 @@ public final class Search {
             } else {
                 // later moves are probably worse: show that with a cheap search first
                 var reduction = 0
-                if depth >= 3 && searched > (onMainLine ? 4 : 2) && (quiet || scores[i] < 0) {
+                if uses.contains(.reductions) && depth >= 3 && searched > (onMainLine ? 4 : 2) && (quiet || scores[i] < 0) {
                     reduction = Int(reductions[min(63, depth) * 64 + min(63, searched)])
                     if onMainLine { reduction -= 1 }
                     if !improving { reduction += 1 }
@@ -402,7 +436,7 @@ public final class Search {
                     bestMove = m
                     if !single { keepLine(m, ply) }
                     if score >= beta {
-                        if quiet { reward(p, list, i, depth, ply, previous) }
+                        if quiet && uses.contains(.history) { reward(p, list, i, depth, ply, previous) }
                         break
                     }
                 }
@@ -410,7 +444,7 @@ public final class Search {
         }
         if searched == 0 { return single ? alpha : (best > -Search.infinity ? best : alpha) }
 
-        if !single && !exact {
+        if !single && uses.contains(.table) {
             let bound = best >= beta ? TranspositionTable.Bound.lower : best > startAlpha ? TranspositionTable.Bound.exact : TranspositionTable.Bound.upper
             table.store(p.key, .init(move: bestMove, score: Search.toTable(best, ply), eval: staticEval, depth: depth, bound: bound))
         }
@@ -428,7 +462,7 @@ public final class Search {
         var alpha = alphaIn
         let check = p.isCheck
 
-        let entry = table.probe(p.key)
+        let entry = uses.contains(.table) ? table.probe(p.key) : nil
         if let e = entry, beta - alpha == 1 {
             let score = Search.fromTable(e.score, ply)
             if e.bound == TranspositionTable.Bound.exact || (e.bound == TranspositionTable.Bound.lower && score >= beta)
@@ -476,6 +510,7 @@ public final class Search {
                 }
             }
         }
+        guard uses.contains(.table) else { return best }
         let bound = best >= beta ? TranspositionTable.Bound.lower : best > startAlpha ? TranspositionTable.Bound.exact : TranspositionTable.Bound.upper
         table.store(p.key, .init(move: bestMove, score: Search.toTable(best, ply), eval: stand, depth: 0, bound: bound))
         return best
