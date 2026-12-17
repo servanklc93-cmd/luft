@@ -20,6 +20,15 @@ final class PositionTests: XCTestCase {
         }
     }
 
+    func testClocks() throws {
+        var p = Position.start
+        let expected = ["e2e4": "0 1", "g8f6": "1 2", "b1c3": "2 2", "d7d5": "0 3", "e4d5": "0 3", "f6d5": "0 4", "g1f3": "1 4", "b8c6": "2 5"]
+        for m in ["e2e4", "g8f6", "b1c3", "d7d5", "e4d5", "f6d5", "g1f3", "b8c6"] {
+            p.make(try XCTUnwrap(p.move(uci: m)))
+            XCTAssertTrue(p.fen.hasSuffix(" " + expected[m]!), "\(m): \(p.fen)")
+        }
+    }
+
     func testTacticalMovesAreTheCapturesAndQueenPromotions() {
         randomGames(60, seed: 2) { p, _ in
             let all = p.legalMoves.filter { $0.isTactical && (!$0.isPromotion || $0.promotion == Piece.queen) }

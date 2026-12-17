@@ -134,6 +134,28 @@ func pieceValue(_ w: [Int16], _ piece: Int, endgame: Bool) -> Int {
     return squares.reduce(0) { $0 + Int(w[(piece * 64 + $1) * 2 + (endgame ? 1 : 0)]) } / squares.count
 }
 
+/// The average loss of evaluation when a pawn, knight, bishop, rook or queen vanishes.
+/// Unlike the plain average over squares it includes what the piece's activity is worth.
+func pieceWorth(_ search: Search, _ fens: [String]) -> [Int] {
+    var sum = [Int](repeating: 0, count: 5), count = sum
+    for fen in fens {
+        guard let p = try? Position(fen: fen) else { continue }
+        let fields = fen.split(separator: " ", maxSplits: 1)
+        let board = fields[0].flatMap { c in c.wholeNumberValue.map { [Character](repeating: "1", count: $0) } ?? [c] }
+        for (i, c) in board.enumerated() {
+            guard let piece = ["p", "n", "b", "r", "q"].firstIndex(of: c.lowercased()) else { continue }
+            var without = board
+            without[i] = "1"
+            // only if it leaves no check behind and the side not to move is still safe
+            guard let q = try? Position(fen: String(without) + " " + fields[1]), !q.isCheck else { continue }
+            let own = c.isUppercase == (p.sideToMove == Color.white)
+            sum[piece] += (search.evaluate(p) - search.evaluate(q)) * (own ? 1 : -1)
+            count[piece] += 1
+        }
+    }
+    return zip(sum, count).map { $0 / max(1, $1) }
+}
+
 /// Plays games against itself, learns from them, and again.
 func learn(folder: URL, generations: Int, games: Int, nodes: Int, seed: UInt64) throws {
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

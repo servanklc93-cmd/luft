@@ -11,6 +11,7 @@ let usage = """
            luft-lab match <weights a> <weights b> [--pairs n] [--nodes n]
            luft-lab ablate [--pairs n] [--nodes n]      play without each technique in turn
            luft-lab ladder <folder> [--pairs n] [--nodes n]   each generation against the one before
+           luft-lab worth <folder> <generation>          what each piece is worth, on real positions
            luft-lab install <weights>
 
     Weights are a file, "zero" or "built-in".
@@ -62,6 +63,16 @@ func run() throws {
             let now = Player(network: Network(w), nodes: nodes)
             print("\(g) against \(g == 0 ? "zero" : "\(g - 1)"):", match(now, before, pairs: option("--pairs", 200), seed: UInt64(g)).description)
             before = now
+            g += 1
+        }
+    case ("worth", 3):
+        // how far the evaluation falls when one piece is taken off the board
+        let folder = URL(fileURLWithPath: plain[1])
+        let fens = try String(contentsOf: folder.appendingPathComponent("games-\(plain[2]).txt"), encoding: .utf8).split(separator: "\n").enumerated()
+            .filter { $0.offset % 101 == 0 }.prefix(4000).map { String($0.element.split(separator: ";")[0]) }
+        var g = 0
+        while let w = try? readWeights(folder.appendingPathComponent("weights-\(g).txt")), !w.isEmpty {
+            print(pieceWorth(Search(megabytes: 1, network: Network(w)), fens).map(String.init).joined(separator: " "))
             g += 1
         }
     case ("install", 2):

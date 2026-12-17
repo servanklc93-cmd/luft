@@ -603,11 +603,11 @@ public final class Search {
     }
 
     /// The table counts mates from the stored position, the search from its root.
-    private static func toTable(_ score: Int, _ ply: Int) -> Int {
+    static func toTable(_ score: Int, _ ply: Int) -> Int {
         score > mateBound ? score + ply : score < -mateBound ? score - ply : score
     }
 
-    private static func fromTable(_ score: Int, _ ply: Int) -> Int {
+    static func fromTable(_ score: Int, _ ply: Int) -> Int {
         score > mateBound ? score - ply : score < -mateBound ? score + ply : score
     }
 }

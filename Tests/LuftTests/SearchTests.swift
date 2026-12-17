@@ -91,6 +91,31 @@ final class SearchTests: XCTestCase {
     }
 
     /// Moves that bring back a position from earlier in the game are worth a draw.
+    func testTable() {
+        let t = TranspositionTable(megabytes: 1)
+        let bound = TranspositionTable.Bound.exact
+        t.store(12345, .init(move: Move(12, 28, 1), score: -321, eval: 77, depth: 9, bound: bound))
+        let e = t.probe(12345)!
+        XCTAssertEqual([Int(e.move.raw), e.score, e.eval, e.depth, e.bound], [Int(Move(12, 28, 1).raw), -321, 77, 9, bound])
+        XCTAssertNil(t.probe(12345 + 1 << 40), "same place, other position")
+        // a mate is as far from the stored position, wherever it was found
+        for (score, ply) in [(Search.mate - 7, 4), (-Search.mate + 7, 4), (250, 4)] {
+            XCTAssertEqual(Search.fromTable(Search.toTable(score, ply), ply), score)
+        }
+        XCTAssertEqual(Search.fromTable(Search.toTable(Search.mate - 7, 4), 2), Search.mate - 5)
+        XCTAssertEqual(Search.fromTable(Search.toTable(-Search.mate + 7, 4), 2), -Search.mate + 5)
+    }
+
+    func testScoresStayInRange() {
+        let search = Search(megabytes: 1, network: testNetwork)
+        randomGames(120, seed: 21) { p, _ in
+            var limits = Limits()
+            limits.depth = 2
+            let r = search.run(p, limits: limits)!
+            XCTAssertLessThan(abs(r.score), Search.mate, p.fen)
+        }
+    }
+
     func testRepetitionIsADraw() throws {
         let p = try Position(fen: "k7/8/8/8/8/7p/7P/K7 w - - 20 60")
         let search = Search(megabytes: 1, network: testNetwork)

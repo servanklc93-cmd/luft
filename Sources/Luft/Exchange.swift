@@ -34,11 +34,8 @@ extension Position {
             while own & sets[piece] == 0 { piece &+= 1 }
             side ^= 1
             balance = -balance - 1 - Position.value(piece)
-            if balance >= 0 {
-                // a king can't recapture into a defended square
-                if piece == Piece.king && all & color(side) != 0 { side ^= 1 }
-                break
-            }
+            // a king that takes on a defended square is lost next: its value rules that out
+            if balance >= 0 { break }
             occ &= ~bit((own & sets[piece]).first)
             if piece == Piece.pawn || piece == Piece.bishop || piece == Piece.queen { all |= bishopAttacks(to, occ) & diagonal }
             if piece == Piece.rook || piece == Piece.queen { all |= rookAttacks(to, occ) & straight }

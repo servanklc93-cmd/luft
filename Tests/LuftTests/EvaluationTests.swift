@@ -48,6 +48,14 @@ final class EvaluationTests: XCTestCase {
         XCTAssertNil(f[Feature.doubled + 1])
     }
 
+    func testSlidersSeeThroughTheirOwnQueen() throws {
+        // the bishop on b2 looks through the queen on d4, up to the rook on h8
+        let p = try Position(fen: "k6r/8/8/8/3Q4/8/1B6/K7 w - - 0 1")
+        let f = Dictionary(uniqueKeysWithValues: p.features.map { ($0.feature, $0.count) })
+        XCTAssertEqual(f[Feature.bishopMobility + 8], 1, "c1 a3 c3 d4 e5 f6 g7 h8")
+        XCTAssertEqual(f[Feature.minorThreat + Piece.rook], 1)
+    }
+
     func testOneMinorPieceMoreIsNotWinningWithoutPawns() throws {
         let p = try Position(fen: "8/8/3k4/8/8/3KN3/8/8 w - - 0 1")
         XCTAssertLessThan(abs(p.evaluate(testNetwork.pointer)), 60)
