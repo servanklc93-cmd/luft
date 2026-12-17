@@ -50,10 +50,11 @@ private func run(_ line: String) {
         limits.hardTime = min(max(time, 1), 60_000)
         limits.softTime = limits.hardTime * 3 / 4
         if nodes > 0 { limits.nodes = nodes }
-        let result = search.run(p, game: keys, limits: limits) { r in
+        let result = search.run(p, game: keys, limits: limits, report: { (r: SearchReport) in
             let score = r.mateIn.map { "mate \($0)" } ?? "cp \(r.score)"
-            print("info \(r.depth) \(r.nodes) \(r.milliseconds) \(score) \(r.line.map(\.uci).joined(separator: " "))")
-        }
+            let line = r.line.map(\.uci).joined(separator: " ")
+            print("info \(r.depth) \(r.nodes) \(r.milliseconds) \(score) \(line)")
+        })
         print("bestmove \(result?.line.first?.uci ?? "0000")")
     default: print("error")
     }
