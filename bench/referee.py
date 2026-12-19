@@ -11,6 +11,7 @@ legal, and that it plays on until the game is over by the rules.
 
 import argparse
 import random
+import signal
 import subprocess
 from pathlib import Path
 
@@ -52,7 +53,7 @@ def same_rules(engine, games, rng):
             assert moves == {m.uci() for m in board.legal_moves}, board.fen()
             positions += 1
             board.push(rng.choice(list(board.legal_moves)))
-    print(f"rules: {positions} positions in {games} random games agree")
+    print(f"rules: {positions} positions in {games} random games agree", flush=True)
 
 
 def own_games(engine, games, rng):
@@ -83,6 +84,7 @@ def main():
     parser.add_argument("--games", type=int, default=50)
     parser.add_argument("--seed", type=int, default=1)
     args = parser.parse_args()
+    signal.alarm(900)  # an engine that stops answering must not hang the build
     engine, rng = Engine(), random.Random(args.seed)
     same_rules(engine, args.games, rng)
     own_games(engine, args.games, rng)
