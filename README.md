@@ -68,7 +68,7 @@ ratings, both sides on the same clock, every opening twice with colors swapped. 
 [strength workflow](.github/workflows/strength.yml) runs that match on GitHub's
 machines, so the numbers don't depend on anyone's laptop.
 
-STRENGTH_TABLE
+The first run is in progress; its table goes here.
 
 ## Is it right?
 
