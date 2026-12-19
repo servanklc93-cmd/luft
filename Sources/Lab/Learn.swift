@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(Glibc)
+@preconcurrency import Glibc // its stdout is a global variable
+#endif
 import Luft
 
 /// Positions as sparse feature vectors, ready for training.

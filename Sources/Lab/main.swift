@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(Glibc)
+@preconcurrency import Glibc // its stdout is a global variable
+#endif
 import Luft
 
 setvbuf(stdout, nil, _IOLBF, 0)
