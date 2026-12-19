@@ -51,7 +51,7 @@ func run() throws {
         print(m.description)
     case ("ablate", 1):
         let full = Player(network: Network(), nodes: option("--nodes", 20_000))
-        for (name, technique) in Techniques.names {
+        for (name, technique) in Techniques.names.dropFirst(option("--skip", 0)) {
             var without = full
             without.uses.remove(technique)
             print(name, match(without, full, pairs: option("--pairs", 200), seed: 5).description)
