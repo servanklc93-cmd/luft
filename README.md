@@ -68,7 +68,18 @@ ratings, both sides on the same clock, every opening twice with colors swapped. 
 [strength workflow](.github/workflows/strength.yml) runs that match on GitHub's
 machines, so the numbers don't depend on anyone's laptop.
 
-The first run is in progress; its table goes here.
+| opponent | won | drawn | lost | score | luft's rating |
+|---|---:|---:|---:|---:|---:|
+| Stockfish at 2000 | 95 | 3 | 2 | 96.5% | 2576 ± 250 |
+| Stockfish at 2300 | 94 | 2 | 4 | 95.0% | 2812 ± 347 |
+| Stockfish at 2600 | 57 | 25 | 18 | 69.5% | 2743 ± 58 |
+
+Stockfish 16, 10 seconds per side plus 0.1 per move, 100 games per level, one
+thread each. Only the last row says much: the first two matches were too
+one-sided to measure anything but "far above". So luft plays at about **2740 on
+Stockfish's scale** at this speed. That scale is Stockfish's own estimate of how
+its weakened play compares with other engines. It is not a rating from human
+tournaments, and a different clock would give a different number.
 
 ## Is it right?
 
