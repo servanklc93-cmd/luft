@@ -1,10 +1,5 @@
 import Foundation
-#if canImport(Glibc)
-@preconcurrency import Glibc // its stdout is a global variable
-#endif
 import Luft
-
-setvbuf(stdout, nil, _IOLBF, 0)
 
 struct LabError: Error, CustomStringConvertible { let description: String }
 
@@ -43,28 +38,28 @@ func run() throws {
         let folder = URL(fileURLWithPath: plain[1])
         let files = plain[2].split(separator: ",").map { folder.appendingPathComponent("games-\($0).txt") }
         let set = try TrainingSet.load(files, trust: options["--trust"] ?? 0.7)
-        print("\(set.count) positions")
+        out("\(set.count) positions")
         let (w, loss) = fit(set, start: [], epochs: option("--epochs", 40), log: true)
         try writeWeights(rounded(w), to: folder.appendingPathComponent("weights-fit.txt"))
-        print(String(format: "loss %.5f", loss), (0..<5).map { "\(pieceValue(rounded(w), $0, endgame: false))/\(pieceValue(rounded(w), $0, endgame: true))" })
+        out(String(format: "loss %.5f", loss), (0..<5).map { "\(pieceValue(rounded(w), $0, endgame: false))/\(pieceValue(rounded(w), $0, endgame: true))" })
     case ("match", 3):
         let nodes = option("--nodes", 10_000)
         let m = match(Player(network: try network(plain[1]), nodes: nodes), Player(network: try network(plain[2]), nodes: nodes),
                       pairs: option("--pairs", 200), seed: UInt64(option("--seed", 99)))
-        print(m.description)
+        out(m.description)
     case ("ablate", 1):
         let full = Player(network: Network(), nodes: option("--nodes", 20_000))
         for (name, technique) in Techniques.names.dropFirst(option("--skip", 0)) {
             var without = full
             without.uses.remove(technique)
-            print(name, match(without, full, pairs: option("--pairs", 200), seed: 5).description)
+            out(name, match(without, full, pairs: option("--pairs", 200), seed: 5).description)
         }
     case ("ladder", 2):
         let folder = URL(fileURLWithPath: plain[1]), nodes = option("--nodes", 10_000)
         var before = Player(network: Network([]), nodes: nodes), g = 0
         while let w = try? readWeights(folder.appendingPathComponent("weights-\(g).txt")), !w.isEmpty {
             let now = Player(network: Network(w), nodes: nodes)
-            print("\(g) against \(g == 0 ? "zero" : "\(g - 1)"):", match(now, before, pairs: option("--pairs", 200), seed: UInt64(g)).description)
+            out("\(g) against \(g == 0 ? "zero" : "\(g - 1)"):", match(now, before, pairs: option("--pairs", 200), seed: UInt64(g)).description)
             before = now
             g += 1
         }
@@ -75,7 +70,7 @@ func run() throws {
             .filter { $0.offset % 101 == 0 }.prefix(4000).map { String($0.element.split(separator: ";")[0]) }
         var g = 0
         while let w = try? readWeights(folder.appendingPathComponent("weights-\(g).txt")), !w.isEmpty {
-            print(pieceWorth(Search(megabytes: 1, network: Network(w)), fens).map(String.init).joined(separator: " "))
+            out(pieceWorth(Search(megabytes: 1, network: Network(w)), fens).map(String.init).joined(separator: " "))
             g += 1
         }
     case ("install", 2):
@@ -85,7 +80,7 @@ func run() throws {
         for i in stride(from: 0, to: w.count, by: 16) { text += "    " + w[i..<min(w.count, i + 16)].map(String.init).joined(separator: ", ") + ",\n" }
         try (text + "]\n").write(toFile: "Sources/Luft/Weights.swift", atomically: true, encoding: .utf8)
     default:
-        print(usage)
+        out(usage)
         exit(1)
     }
 }

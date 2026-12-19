@@ -17,7 +17,7 @@ final class UCI {
         let value = Atomic(false)
     }
 
-    private func say(_ s: String) { print(s) }
+    private func say(_ s: String) { out(s) }
 
     /// Waits for a running search, which must have been told to stop.
     private func settle() {
@@ -134,11 +134,11 @@ final class UCI {
             let result = search.run(position, game: keys, limits: limits, shouldStop: { stop.value.load(ordering: .relaxed) }) { r in
                 let score = r.mateIn.map { "mate \($0)" } ?? "cp \(r.score)"
                 let speed = r.nodes * 1000 / max(1, r.milliseconds)
-                print("info depth \(r.depth) seldepth \(r.deepest) score \(score) nodes \(r.nodes) nps \(speed) hashfull \(r.fill) time \(r.milliseconds) pv \(r.line.map(\.uci).joined(separator: " "))")
+                out("info depth \(r.depth) seldepth \(r.deepest) score \(score) nodes \(r.nodes) nps \(speed) hashfull \(r.fill) time \(r.milliseconds) pv \(r.line.map(\.uci).joined(separator: " "))")
             }
             // "infinite" promises no answer before "stop", even if the search is done
             while infinite && !stop.value.load(ordering: .relaxed) { usleep(1000) }
-            print("bestmove \(result?.line.first?.uci ?? "0000")")
+            out("bestmove \(result?.line.first?.uci ?? "0000")")
         }
     }
 

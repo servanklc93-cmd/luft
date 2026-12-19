@@ -24,8 +24,8 @@ func bench(depth: Int = 13) {
         limits.depth = depth
         let r = search.run(try! Position(fen: fen), limits: limits)!
         nodes += r.nodes
-        print("\(r.nodes) nodes  \(r.line[0].uci)  \(r.score)  \(fen)")
+        out("\(r.nodes) nodes  \(r.line[0].uci)  \(r.score)  \(fen)")
     }
     let seconds = Date().timeIntervalSince(start)
-    print(String(format: "%d nodes, %.2f s, %.0f nodes/s", nodes, seconds, Double(nodes) / seconds))
+    out(String(format: "%d nodes, %.2f s, %.0f nodes/s", nodes, seconds, Double(nodes) / seconds))
 }

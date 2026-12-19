@@ -1,7 +1,4 @@
 import Foundation
-#if canImport(Glibc)
-@preconcurrency import Glibc // its stdout is a global variable
-#endif
 import Luft
 
 /// Positions as sparse feature vectors, ready for training.
@@ -124,7 +121,7 @@ func fit(_ set: TrainingSet, start: [Double], epochs: Int, log: Bool = false) ->
                 w[j] -= rate * (m[j] / (1 - pow(0.9, step))) / ((v[j] / (1 - pow(0.999, step))).squareRoot() + 1e-8)
             }
         }
-        if log && (epoch % 5 == 4 || epoch == epochs - 1) { print(String(format: "  epoch %d  loss %.5f", epoch + 1, loss(held.sorted()))) }
+        if log && (epoch % 5 == 4 || epoch == epochs - 1) { out(String(format: "  epoch %d  loss %.5f", epoch + 1, loss(held.sorted()))) }
     }
     return (w, loss(held.isEmpty ? training : held.sorted()))
 }
@@ -199,9 +196,8 @@ func learn(folder: URL, generations: Int, games: Int, nodes: Int, seed: UInt64) 
         let r = rounded(w)
         try writeWeights(r, to: weights(g))
         let values = (0..<5).map { "\(pieceValue(r, $0, endgame: false))/\(pieceValue(r, $0, endgame: true))" }.joined(separator: " ")
-        print(String(format: "generation %d: %d games (%d%% decisive), %d positions, loss %.4f, PNBRQ %@, %.0f s",
+        out(String(format: "generation %d: %d games (%d%% decisive), %d positions, loss %.4f, PNBRQ %@, %.0f s",
                      g, games, 100 * decisive / games, set.count, loss, values as NSString, Date().timeIntervalSince(started)))
-        fflush(stdout)
     }
 }
 
